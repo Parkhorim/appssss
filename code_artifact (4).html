@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>학생 자기소개서 온라인 제출 시스템</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Pretendard & Noto Sans KR -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 커스텀 스크롤바 및 미세 애니메이션 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 상단 네비게이션 바 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="file-text" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-900 leading-tight">학생 자기소개서 제출 포털</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Google Apps Script 자동 연동 시스템</p>
+                </div>
+            </div>
+
+            <!-- 탭 전환 버튼 (학생용 작성 폼 / 교사용 연동 가이드) -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/60">
+                <button id="tab-form-btn" onclick="switchTab('form')" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-white text-brand-600 shadow-sm transition-all">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                    <span>작성하기</span>
+                </button>
+                <button id="tab-guide-btn" onclick="switchTab('guide')" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span>연동 설정 (교사용)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 알림 토스트 컨테이너 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 py-8">
+
+        <!-- [뷰 1] 학생 자기소개서 작성 폼 -->
+        <section id="view-form" class="fade-in space-y-6">
+            
+            <!-- 연동 상태 배너 -->
+            <div id="connection-banner" class="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start sm:items-center gap-3">
+                    <div class="p-2 bg-amber-100 text-amber-700 rounded-lg shrink-0">
+                        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-amber-900">현재 데모(테스트) 모드로 실행 중입니다</h3>
+                        <p class="text-xs text-amber-700 mt-0.5">구글 시트로 실제 데이터를 받으려면 우측 상단 <strong>[연동 설정]</strong>에서 Apps Script 웹앱 URL을 등록해주세요.</p>
+                    </div>
+                </div>
+                <button onclick="switchTab('guide')" class="text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-lg transition-colors shrink-0 self-end sm:self-auto">
+                    URL 설정하기
+                </button>
+            </div>
+
+            <!-- 작성 폼 카드 -->
+            <form id="introForm" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <!-- 폼 헤더 -->
+                <div class="bg-gradient-to-r from-slate-900 to-slate-800 px-6 py-7 text-white">
+                    <span class="inline-block px-2.5 py-1 bg-white/10 rounded-full text-xs font-medium text-blue-200 mb-2">2026학년도 학생 기초조사 및 자기소개</span>
+                    <h2 class="text-2xl font-bold tracking-tight">나를 표현하는 자기소개서</h2>
+                    <p class="text-slate-300 text-sm mt-1.5">작성한 내용은 담임 선생님(또는 담당 교사)에게 안전하게 전달되며 상담 및 생활기록부 기초 자료로 활용됩니다.</p>
+                </div>
+
+                <div class="p-6 sm:p-8 space-y-8">
+                    <!-- 1. 기본 인적사항 -->
+                    <div>
+                        <div class="flex items-center gap-2 pb-3 mb-5 border-b border-slate-100">
+                            <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center">1</span>
+                            <h3 class="font-bold text-slate-800 text-base">기본 인적사항</h3>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label for="grade" class="block text-sm font-medium text-slate-700 mb-1.5">학년 <span class="text-red-500">*</span></label>
+                                <select id="grade" name="grade" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white">
+                                    <option value="">선택</option>
+                                    <option value="1학년">1학년</option>
+                                    <option value="2학년">2학년</option>
+                                    <option value="3학년">3학년</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="classNum" class="block text-sm font-medium text-slate-700 mb-1.5">반 <span class="text-red-500">*</span></label>
+                                <input type="number" id="classNum" name="classNum" min="1" max="20" placeholder="예: 3" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+                            </div>
+
+                            <div>
+                                <label for="studentNum" class="block text-sm font-medium text-slate-700 mb-1.5">번호 <span class="text-red-500">*</span></label>
+                                <input type="number" id="studentNum" name="studentNum" min="1" max="50" placeholder="예: 15" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+                            </div>
+
+                            <div>
+                                <label for="studentName" class="block text-sm font-medium text-slate-700 mb-1.5">이름 <span class="text-red-500">*</span></label>
+                                <input type="text" id="studentName" name="studentName" placeholder="홍길동" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                            <div>
+                                <label for="dream" class="block text-sm font-medium text-slate-700 mb-1.5">희망 진로 / 장래희망 <span class="text-red-500">*</span></label>
+                                <input type="text" id="dream" name="dream" placeholder="예: 소프트웨어 엔지니어, 간호사, 아직 탐색 중 등" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label for="keywords" class="block text-sm font-medium text-slate-700 mb-1.5">나를 표현하는 키워드 3가지</label>
+                                <input type="text" id="keywords" name="keywords" placeholder="예: #성실함 #호기심 #분위기메이커" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. 자기소개 문항 -->
+                    <div class="space-y-6">
+                        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center">2</span>
+                                <h3 class="font-bold text-slate-800 text-base">자기소개서 본문 작성</h3>
+                            </div>
+                            <button type="button" onclick="clearDraft()" class="text-xs text-slate-400 hover:text-red-500 flex items-center gap-1 transition-colors">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                <span>임시저장 초기화</span>
+                            </button>
+                        </div>
+
+                        <!-- 문항 1 -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-end">
+                                <label for="q1" class="block text-sm font-semibold text-slate-800">
+                                    문항 1. 자신의 성격의 장점과 보완하고 싶은 점은 무엇인가요? <span class="text-red-500">*</span>
+                                </label>
+                                <span id="q1-count" class="text-xs font-medium text-slate-400">0 / 500자</span>
+                            </div>
+                            <textarea id="q1" name="q1" rows="4" maxlength="500" required
+                                placeholder="구체적인 경험이나 사례를 들어 자신의 강점과 노력하고 있는 점을 자유롭게 적어주세요."
+                                class="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 resize-y"></textarea>
+                        </div>
+
+                        <!-- 문항 2 -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-end">
+                                <label for="q2" class="block text-sm font-semibold text-slate-800">
+                                    문항 2. 학교생활 중 가장 열정을 쏟았던 활동이나 기억에 남는 경험은 무엇인가요? <span class="text-red-500">*</span>
+                                </label>
+                                <span id="q2-count" class="text-xs font-medium text-slate-400">0 / 600자</span>
+                            </div>
+                            <textarea id="q2" name="q2" rows="5" maxlength="600" required
+                                placeholder="동아리, 수업 발표, 봉사활동, 친구와의 협력 등 그 과정에서 배우고 느낀 점을 중심으로 작성해주세요."
+                                class="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 resize-y"></textarea>
+                        </div>
+
+                        <!-- 문항 3 -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-end">
+                                <label for="q3" class="block text-sm font-semibold text-slate-800">
+                                    문항 3. 올해 이루고 싶은 목표와 선생님께 바라는 점이 있다면 적어주세요.
+                                </label>
+                                <span id="q3-count" class="text-xs font-medium text-slate-400">0 / 400자</span>
+                            </div>
+                            <textarea id="q3" name="q3" rows="3" maxlength="400"
+                                placeholder="학업 목표, 진로 고민, 교우 관계 등 선생님과 나누고 싶은 이야기를 편하게 적어주세요."
+                                class="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 resize-y"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- 제출 안내 및 버튼 -->
+                    <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="save" class="w-4 h-4 text-emerald-600"></i>
+                            <span>작성 중인 내용은 브라우저에 자동 임시저장됩니다.</span>
+                        </div>
+
+                        <button type="submit" id="submitBtn" class="w-full sm:w-auto px-8 py-3.5 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            <span>자기소개서 제출하기</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- 제출 완료 화면 (초기에는 숨김) -->
+            <div id="success-card" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-8 sm:p-12 text-center space-y-5 fade-in">
+                <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+                </div>
+                <div class="space-y-2">
+                    <h2 class="text-2xl font-bold text-slate-900">자기소개서 제출이 완료되었습니다!</h2>
+                    <p id="success-detail" class="text-slate-600 text-sm max-w-md mx-auto">
+                        작성하신 소중한 내용이 구글 스프레드시트로 안전하게 전송되었습니다.
+                    </p>
+                </div>
+                <div class="pt-4">
+                    <button onclick="resetFormAfterSubmit()" class="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-sm transition-colors">
+                        새 자기소개서 작성하기
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- [뷰 2] 교사용 Google Apps Script 연동 가이드 & 설정 -->
+        <section id="view-guide" class="hidden fade-in space-y-6">
+            
+            <!-- 웹앱 URL 입력 카드 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-5">
+                <div class="flex items-start gap-3">
+                    <div class="p-2.5 bg-brand-50 text-brand-600 rounded-xl shrink-0">
+                        <i data-lucide="link" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Google Apps Script 웹앱 URL 연결</h2>
+                        <p class="text-sm text-slate-500 mt-1">배포한 Google Apps Script의 <strong>웹 앱 URL (https://script.google.com/macros/s/...)</strong>을 아래에 붙여넣고 저장하세요.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" 
+                        class="flex-grow rounded-xl border border-slate-300 px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <button onclick="saveGasUrl()" class="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition-colors shrink-0 flex items-center justify-center gap-2">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                        <span>URL 저장 및 적용</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+                    <span id="saved-url-status">현재 등록된 URL: 없음 (데모 모드)</span>
+                    <button onclick="clearGasUrl()" class="text-red-500 hover:underline">URL 초기화</button>
+                </div>
+            </div>
+
+            <!-- 단계별 설정 가이드 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">구글 스프레드시트 & Apps Script 3분 설정 방법</h3>
+                    <p class="text-sm text-slate-500 mt-1">아래 순서대로 따라 하시면 학생들의 제출 내역이 구글 시트에 자동으로 차곡차곡 쌓입니다.</p>
+                </div>
+
+                <ol class="space-y-4 text-sm text-slate-700">
+                    <li class="flex gap-3">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                        <div>
+                            <strong class="text-slate-900">새 구글 스프레드시트 생성:</strong> 구글 드라이브에서 새 스프레드시트를 만들고 상단 메뉴에서 <strong>[확장 프로그램] &gt; [Apps Script]</strong>를 클릭합니다.
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                        <div class="w-full space-y-2">
+                            <div>
+                                <strong class="text-slate-900">아래 코드를 복사하여 붙여넣기:</strong> 기존 코드를 모두 지우고 아래 Apps Script 코드를 붙여넣은 뒤 저장(Ctrl+S)합니다.
+                            </div>
+                            
+                            <!-- Apps Script 코드 블록 -->
+                            <div class="relative rounded-xl bg-slate-900 text-slate-100 p-4 font-mono text-xs overflow-x-auto">
+                                <button onclick="copyGasCode()" class="absolute top-3 right-3 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-sans flex items-center gap-1.5 transition-colors">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                    <span>코드 복사</span>
+                                </button>
+<pre id="gasCodeBlock" class="leading-relaxed text-slate-200 pt-2">function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    
+    // 첫 행(헤더)이 비어있으면 자동으로 제목 행 생성
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        "제출일시", "학년", "반", "번호", "이름", 
+        "희망진로", "나를표현하는키워드", 
+        "문항1(성격장단점)", "문항2(열정/경험)", "문항3(목표/바라는점)"
+      ]);
+      sheet.getRange(1, 1, 1, 10).setFontWeight("bold").setBackground("#f1f5f9");
+      sheet.setFrozenRows(1);
+    }
+
+    // 전달받은 JSON 데이터 파싱
+    var data = JSON.parse(e.postData.contents);
+    var timestamp = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+
+    // 스프레드시트 마지막 행에 학생 데이터 추가
+    sheet.appendRow([
+      timestamp,
+      data.grade || "",
+      data.classNum || "",
+      data.studentNum || "",
+      data.studentName || "",
+      data.dream || "",
+      data.keywords || "",
+      data.q1 || "",
+      data.q2 || "",
+      data.q3 || ""
+    ]);
+
+    return ContentService.createTextOutput(JSON.stringify({ "result": "success" }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (error) {
+    return ContentService.createTextOutput(JSON.stringify({ "result": "error", "message": error.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                        <div>
+                            <strong class="text-slate-900">웹 앱으로 배포하기:</strong> 우측 상단 <strong>[배포] &gt; [새 배포]</strong>를 클릭합니다. 유형 선택에서 <strong>[웹 앱]</strong>을 고르고, 액세스 권한을 반드시 <strong>[모든 사용자(Anyone)]</strong>로 설정한 뒤 배포를 누릅니다.
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
+                        <div>
+                            <strong class="text-slate-900">URL 복사 및 등록:</strong> 생성된 <strong>웹 앱 URL</strong>을 복사해 위 입력칸에 저장하면 즉시 연동이 완료됩니다!
+                        </div>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="border-t border-slate-200 bg-white py-6 mt-auto">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-400">
+            학생 자기소개서 온라인 제출 웹앱 &bull; Google Apps Script & Sheets 연동 지원
+        </div>
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. 초기 설정 및 상태 관리
+        // ==========================================
+        
+        // 교사가 HTML 코드 내부에 직접 URL을 고정하고 싶을 경우 아래 변수에 입력하세요.
+        const DEFAULT_GAS_WEB_APP_URL = ""; 
+
+        const STORAGE_KEY_URL = "student_intro_gas_url";
+        const STORAGE_KEY_DRAFT = "student_intro_draft_v1";
+
+        // 아이콘 초기화
+        lucide.createIcons();
+
+        // 현재 설정된 GAS URL 가져오기
+        function getGasUrl() {
+            return localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_GAS_WEB_APP_URL;
+        }
+
+        // 페이지 로드 시 초기화 실행
+        document.addEventListener("DOMContentLoaded", () => {
+            updateConnectionUI();
+            restoreDraft();
+            setupCharacterCounters();
+            setupAutoSave();
+        });
+
+        // ==========================================
+        // 2. 탭 전환 및 UI 상태 업데이트
+        // ==========================================
+        function switchTab(tabName) {
+            const viewForm = document.getElementById("view-form");
+            const viewGuide = document.getElementById("view-guide");
+            const btnForm = document.getElementById("tab-form-btn");
+            const btnGuide = document.getElementById("tab-guide-btn");
+
+            if (tabName === "form") {
+                viewForm.classList.remove("hidden");
+                viewGuide.classList.add("hidden");
+                btnForm.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-white text-brand-600 shadow-sm transition-all";
+                btnGuide.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all";
+            } else {
+                viewForm.classList.add("hidden");
+                viewGuide.classList.remove("hidden");
+                btnGuide.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-white text-brand-600 shadow-sm transition-all";
+                btnForm.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all";
+            }
+        }
+
+        function updateConnectionUI() {
+            const url = getGasUrl();
+            const banner = document.getElementById("connection-banner");
+            const statusText = document.getElementById("saved-url-status");
+            const urlInput = document.getElementById("gasUrlInput");
+
+            if (url) {
+                banner.classList.add("hidden");
+                statusText.innerHTML = `<span class="text-emerald-600 font-semibold">● 연결됨:</span> ${url.substring(0, 45)}...`;
+                urlInput.value = url;
+            } else {
+                banner.classList.remove("hidden");
+                statusText.textContent = "현재 등록된 URL: 없음 (데모 모드)";
+                urlInput.value = "";
+            }
+        }
+
+        // ==========================================
+        // 3. 교사용 Apps Script URL 저장 및 코드 복사
+        // ==========================================
+        function saveGasUrl() {
+            const inputVal = document.getElementById("gasUrlInput").value.trim();
+            if (!inputVal) {
+                showToast("Apps Script 웹 앱 URL을 입력해주세요.", "error");
+                return;
+            }
+            if (!inputVal.startsWith("https://script.google.com/")) {
+                showToast("올바른 Google Apps Script URL 형식이 아닙니다.", "error");
+                return;
+            }
+
+            localStorage.setItem(STORAGE_KEY_URL, inputVal);
+            updateConnectionUI();
+            showToast("Apps Script 웹앱 URL이 성공적으로 연결되었습니다!", "success");
+            switchTab("form");
+        }
+
+        function clearGasUrl() {
+            localStorage.removeItem(STORAGE_KEY_URL);
+            updateConnectionUI();
+            showToast("연동 URL이 초기화되었습니다.", "info");
+        }
+
+        function copyGasCode() {
+            const codeText = document.getElementById("gasCodeBlock").innerText;
+            navigator.clipboard.writeText(codeText).then(() => {
+                showToast("Apps Script 코드가 클립보드에 복사되었습니다.", "success");
+            }).catch(() => {
+                showToast("복사에 실패했습니다. 직접 드래그하여 복사해주세요.", "error");
+            });
+        }
+
+        // ==========================================
+        // 4. 실시간 글자 수 카운터 & 자동 임시저장
+        // ==========================================
+        function setupCharacterCounters() {
+            const fields = [
+                { id: "q1", max: 500 },
+                { id: "q2", max: 600 },
+                { id: "q3", max: 400 }
+            ];
+
+            fields.forEach(field => {
+                const el = document.getElementById(field.id);
+                const counter = document.getElementById(`${field.id}-count`);
+                
+                const updateCount = () => {
+                    const len = el.value.length;
+                    counter.textContent = `${len} / ${field.max}자`;
+                    if (len >= field.max * 0.9) {
+                        counter.classList.add("text-amber-600");
+                    } else {
+                        counter.classList.remove("text-amber-600");
+                    }
+                };
+
+                el.addEventListener("input", updateCount);
+                updateCount();
+            });
+        }
+
+        function setupAutoSave() {
+            const form = document.getElementById("introForm");
+            form.addEventListener("input", () => {
+                const formData = new FormData(form);
+                const dataObj = Object.fromEntries(formData.entries());
+                localStorage.setItem(STORAGE_KEY_DRAFT, JSON.stringify(dataObj));
+            });
+        }
+
+        function restoreDraft() {
+            const saved = localStorage.getItem(STORAGE_KEY_DRAFT);
+            if (!saved) return;
+
+            try {
+                const data = JSON.parse(saved);
+                Object.keys(data).forEach(key => {
+                    const el = document.getElementById(key);
+                    if (el) el.value = data[key];
+                });
+            } catch (e) {
+                console.error("임시저장 복원 오류:", e);
+            }
+        }
+
+        function clearDraft() {
+            localStorage.removeItem(STORAGE_KEY_DRAFT);
+            document.getElementById("introForm").reset();
+            setupCharacterCounters();
+            showToast("작성 중인 내용이 초기화되었습니다.", "info");
+        }
+
+        // ==========================================
+        // 5. 폼 데이터 Apps Script 전송 처리
+        // ==========================================
+        document.getElementById("introForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+
+            const submitBtn = document.getElementById("submitBtn");
+            const originalBtnHTML = submitBtn.innerHTML;
+
+            // 폼 데이터 수집
+            const formData = new FormData(this);
+            const payload = Object.fromEntries(formData.entries());
+
+            // 로딩 상태 전환
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>제출 중입니다...</span>`;
+            lucide.createIcons();
+
+            const gasUrl = getGasUrl();
+
+            try {
+                if (!gasUrl) {
+                    // 데모 모드 시뮬레이션 (1초 지연 후 성공 처리)
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    showSuccessScreen(payload, true);
+                } else {
+                    // 실제 Google Apps Script 웹 앱으로 POST 전송
+                    // CORS 프리플라이트(OPTIONS) 이슈를 방지하기 위해 text/plain 및 no-cors 모드 활용
+                    await fetch(gasUrl, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: {
+                            "Content-Type": "text/plain;charset=utf-8",
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    showSuccessScreen(payload, false);
+                }
+
+                // 제출 성공 시 임시저장 데이터 삭제
+                localStorage.removeItem(STORAGE_KEY_DRAFT);
+
+            } catch (error) {
+                console.error("제출 오류:", error);
+                showToast("제출 중 네트워크 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", "error");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHTML;
+                lucide.createIcons();
+            }
+        });
+
+        function showSuccessScreen(payload, isDemo) {
+            document.getElementById("introForm").classList.add("hidden");
+            const successCard = document.getElementById("success-card");
+            const detailText = document.getElementById("success-detail");
+
+            const studentInfo = `${payload.grade} ${payload.classNum}반 ${payload.studentNum}번 ${payload.studentName}`;
+            
+            if (isDemo) {
+                detailText.innerHTML = `<strong>${studentInfo}</strong> 학생의 자기소개서 작성이 완료되었습니다.<br><span class="text-amber-600 text-xs mt-1 inline-block">(현재 데모 모드이므로 실제 구글 시트에는 기록되지 않았습니다.)</span>`;
+            } else {
+                detailText.innerHTML = `<strong>${studentInfo}</strong> 학생의 자기소개서가 구글 스프레드시트로 안전하게 제출되었습니다.`;
+            }
+
+            successCard.classList.remove("hidden");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function resetFormAfterSubmit() {
+            document.getElementById("introForm").reset();
+            setupCharacterCounters();
+            document.getElementById("success-card").classList.add("hidden");
+            document.getElementById("introForm").classList.remove("hidden");
+        }
+
+        // ==========================================
+        // 6. 커스텀 토스트 알림 시스템 (alert 대체)
+        // ==========================================
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+
+            const styles = {
+                success: "bg-slate-900 text-white border-emerald-500",
+                error: "bg-red-600 text-white border-red-700",
+                info: "bg-slate-800 text-white border-slate-700"
+            };
+
+            const icons = {
+                success: "check-circle",
+                error: "alert-circle",
+                info: "info"
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border-l-4 text-sm font-medium fade-in ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateY(8px)";
+                toast.style.transition = "all 0.3s ease";
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
